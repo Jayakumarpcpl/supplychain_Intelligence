@@ -104,4 +104,4 @@ tests against a PostgreSQL 16 service container, and runs CodeQL and dependency 
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): simulated data, sample cost assumptions, mocked vs real
 - [docs/COPILOT_ALIGNMENT.md](docs/COPILOT_ALIGNMENT.md): how GitHub Copilot was used
 - [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md): v1.0.0 release notes, review fixes and known limitations
-- [docs/COPILOT_EVIDENCE.md](docs/COPILOT_EVIDENCE.md): screenshot checklist for the hackathon evidence (to be filled in)
+- [docs/COPILOT_EVIDENCE.md](docs/COPILOT_EVIDENCE.md): application screenshots, verification results, CI run and Copilot session checklist

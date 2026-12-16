@@ -59,5 +59,5 @@ All data and connectors are **Simulated demo data**.
 - The Control Tower facility filter is built from loaded investigations (there is no facilities endpoint).
 - Open low-severity security items: login response timing can reveal whether an email exists; `/api/docs` is
   unauthenticated; no per-user cap on SSE connections.
-- `docs/COPILOT_EVIDENCE.md` is a checklist; screenshots must be added by the team.
+- `docs/COPILOT_EVIDENCE.md` has application and CI screenshots; Copilot Chat session screenshots must be added by the team.
 - Windows ARM64 needs the Prisma binary engine (configured); Prisma 7 migration is pending upstream support for this setup.

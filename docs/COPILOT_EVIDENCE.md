@@ -1,16 +1,53 @@
 # Copilot evidence
 
-Add screenshots of each Copilot session here (store images in `docs/evidence/`).
+Screenshots and run results for the hackathon. All application screenshots were captured from the **Docker Desktop
+stack** (`docker compose up -d --build`, PostgreSQL 16 + API + nginx web on http://localhost:8080) with
+`LLM_PROVIDER=none`, so every narrative shows the deterministic fallback. All data is **Simulated demo data**.
 
-| # | Step | What it shows | Screenshot |
-|---|---|---|---|
-| 0 | Repo instructions and custom agents | `.github/copilot-instructions.md`, agent picker | _TODO: add screenshot_ |
-| 1 | Scaffold | Agent mode creating the monorepo | _TODO_ |
-| 2-3 | Schema and seed | Migration + seed summary table | _TODO_ |
-| 4-5 | Auth and calculators | Tests green, calculator coverage 100% | _TODO_ |
-| 6-7 | Agents, orchestrator, LLM fallback | `npm run scenario` output | _TODO_ |
-| 8 | REST API | Swagger UI at `/api/docs` | _TODO_ |
-| 9-10 | Frontend | Dashboard, Control Tower, Investigation timeline, Approval Center, Report | _TODO_ |
-| 11 | Actions and notifications | Action tracker and bell dropdown | _TODO_ |
-| 12 | CI and security review | Green Actions run, security findings fixed | _TODO_ |
-| 15 | Final review and release | v1.0.0 release notes | _TODO_ |
+## Application walkthrough (supplier delay scenario)
+
+| # | Step | Screenshot |
+|---|---|---|
+| 1 | Login with one-click demo accounts per role | ![Login](evidence/01-login.png) |
+| 2 | Control tower → **Simulate supplier delay** with the sample Voltix email (PO-1007, ECU-100, 12 days) | ![Simulate supplier email](evidence/02-simulate-supplier-email.png) |
+| 3 | AI risk investigation streaming live over SSE, with the toast *"Critical supplier delivery delay detected."* | ![Investigation live](evidence/03-investigation-live.png) |
+| 4 | All 7 agents completed (full page) | ![Investigation complete](evidence/04-investigation-complete.png) |
+| 5 | Inventory Intelligence Agent: Pune 1,600 available / 5.33 days, Chennai 600 / 4 days, Mumbai surplus 3,500 | ![Inventory](evidence/05-inventory-days-of-cover.png) |
+| 6 | Alternative suppliers: Nordic rank 1, Sakura too slow, QuickChip ineligible (PENDING) | ![Alternatives](evidence/06-alternative-suppliers.png) |
+| 7 | Financial impact, each line tagged ACTUAL or ESTIMATE with its formula | ![Financial impact](evidence/07-financial-impact-actual-estimate.png) |
+| 8 | Recovery options A-D, Option B AI-recommended, narrative badge "Generated without AI (fallback)" | ![Recovery options](evidence/08-recovery-options.png) |
+| 9 | Approval dialog: *"No purchase order or external transaction will be executed automatically."* | ![Approval dialog](evidence/09-approval-no-po-notice.png) |
+| 10 | Action tracker with owner departments and approval history | ![Action tracker](evidence/10-action-tracker.png) |
+| 11 | Business impact report after closure: estimated vs actual cost | ![Impact report](evidence/11-impact-report.png) |
+| 12 | Notifications bell (all recovery actions complete) | ![Notifications](evidence/12-notifications.png) |
+| 13 | Executive dashboard: KPIs, ESTIMATE exposure, charts | ![Dashboard](evidence/13-executive-dashboard.png) |
+| 14 | OpenAPI / Swagger docs generated from the Zod schemas | ![Swagger](evidence/14-swagger-api-docs.png) |
+| 15 | Audit log (ADMIN): logins, simulation, approval, action updates, simulated connector, closure | ![Audit log](evidence/15-audit-log.png) |
+
+## Automated verification
+
+| Check | Result |
+|---|---|
+| API tests (`npm test -w api`, Vitest + supertest, SQLite) | 124 passed |
+| API tests against PostgreSQL 16 (CI `test-postgres` job, also run locally in a `node:22` container) | 119 passed at v1.0.0; runs on every push |
+| Web tests (`npm test -w web`) | 121 passed |
+| Calculator coverage | 100% statements / branches / functions / lines |
+| `npm audit --audit-level=high` | 0 vulnerabilities |
+| Docker stack end-to-end through nginx (login → simulate → SSE → approve) | Investigation completed in ~4 s; 20 purchase orders before and after (none created) |
+| GitHub Actions CI | See [CI run](#github-actions-ci) |
+
+## GitHub Actions CI
+
+CI_RUN_PLACEHOLDER
+
+## Copilot sessions (add from VS Code)
+
+These come from the Copilot Chat window and have to be captured by the team (they are not part of the application).
+
+| Step | What to capture | Screenshot |
+|---|---|---|
+| 0 | `.github/copilot-instructions.md` applied; custom agents (backend, frontend, database, testing) in the agent picker | _add `evidence/copilot-00-agents.png`_ |
+| 1-8 | Agent mode building the scaffold, schema, agents and API | _add `evidence/copilot-01-agent-mode.png`_ |
+| 9-10 | `frontend` custom agent building the web app in the background | _add `evidence/copilot-09-frontend-agent.png`_ |
+| 12 | Security review findings table and fixes | _add `evidence/copilot-12-security-review.png`_ |
+| 15 | Final code review findings and v1.0.0 release notes | _add `evidence/copilot-15-code-review.png`_ |
