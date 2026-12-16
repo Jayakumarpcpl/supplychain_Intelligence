@@ -22,8 +22,8 @@ export interface SeedSummary {
   shipments: number;
 }
 
-async function clearAll(tx: Tx): Promise<void> {
-  await tx.auditLog.deleteMany();
+async function clearAll(tx: Tx, preserveAuditLog: boolean): Promise<void> {
+  if (!preserveAuditLog) await tx.auditLog.deleteMany();
   await tx.notification.deleteMany();
   await tx.approval.deleteMany();
   await tx.recoveryAction.deleteMany();
@@ -388,11 +388,14 @@ async function seedShipments(tx: Tx, refs: { purchaseOrders: IdMap; warehouses: 
   return shipments.length;
 }
 
-/** Clears every table and recreates the simulated Meridian Motors dataset. Idempotent. */
-export async function seedDatabase(prisma: PrismaClient): Promise<SeedSummary> {
+/**
+ * Clears every table and recreates the simulated Meridian Motors dataset. Idempotent.
+ * `preserveAuditLog` keeps audit history (used by the demo reset; user links become null as users are recreated).
+ */
+export async function seedDatabase(prisma: PrismaClient, options: { preserveAuditLog?: boolean } = {}): Promise<SeedSummary> {
   return prisma.$transaction(
     async (tx) => {
-      await clearAll(tx);
+      await clearAll(tx, options.preserveAuditLog ?? false);
       const organisationId = await seedOrganisation(tx);
       const users = await seedUsers(tx, organisationId);
       const { suppliers, materials } = await seedMasterData(tx);

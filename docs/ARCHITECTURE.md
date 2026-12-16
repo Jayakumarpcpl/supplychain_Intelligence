@@ -139,10 +139,11 @@ flowchart LR
 | Permission | Roles |
 |---|---|
 | dashboard, suppliers, purchase orders, inventory, production, disruptions, recovery, reports, notifications: view | all roles |
-| `disruptions:simulate`, `investigation:run`, `disruptions:close`, `demo:reset` | ADMIN, PROCUREMENT |
+| `disruptions:simulate`, `investigation:run`, `disruptions:close` | ADMIN, PROCUREMENT |
+| `demo:reset` (only when `DEMO_MODE` is on; default off in production; keeps the audit log) | ADMIN |
 | `approvals:decide` | ADMIN, PROCUREMENT |
 | `actions:update` | ADMIN, PROCUREMENT, INVENTORY, PRODUCTION, FINANCE (and only for actions owned by the user's department, unless ADMIN) |
 | `audit:view` | ADMIN |
 
-Secrets come only from environment variables (`api/src/config/env.ts`). Logs pass through `redactSecrets`, audit details
+Secrets come only from environment variables (`api/src/config/env.ts`); in production the API refuses to start with a missing, published or short (< 32 chars) `JWT_SECRET`. Approval decisions, action updates and closing use conditional updates, so concurrent requests cannot double-decide. Logs pass through `redactSecrets`, audit details
 through `redactDetails`; passwords are bcrypt hashes. The web app holds no keys; its only setting is `VITE_API_URL`.

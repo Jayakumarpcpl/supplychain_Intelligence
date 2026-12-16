@@ -10,6 +10,8 @@ export interface RouteDeps {
   llm: LlmService;
   logger: Logger;
   orchestrator: Orchestrator;
+  /** Enables the demo reset route (env DEMO_MODE; off in production unless opted in). */
+  demoMode: boolean;
 }
 
 /** The authenticated user; `authenticate` guarantees it is set on protected routers. */

@@ -25,6 +25,7 @@ export interface AppOptions {
   logger?: Logger;
   orchestrator?: Orchestrator;
   loginRateLimit?: number;
+  demoMode?: boolean;
 }
 
 export function createApp(options: AppOptions = {}): Express {
@@ -32,7 +33,7 @@ export function createApp(options: AppOptions = {}): Express {
   const logger = options.logger ?? createLogger([env.LLM_API_KEY, env.JWT_SECRET], env.NODE_ENV === 'test');
   const llm = options.llm ?? createLlmService(env, logger);
   const orchestrator = options.orchestrator ?? new Orchestrator({ db, llm, logger, stepDelayMs: env.AGENT_STEP_DELAY_MS });
-  const deps: RouteDeps = { db, llm, logger, orchestrator };
+  const deps: RouteDeps = { db, llm, logger, orchestrator, demoMode: options.demoMode ?? env.DEMO_MODE };
 
   const app = express();
   app.disable('x-powered-by');

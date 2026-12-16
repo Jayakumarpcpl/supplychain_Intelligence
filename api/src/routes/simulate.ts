@@ -53,10 +53,11 @@ export function simulateRouter(deps: RouteDeps): Router {
 
   r.post('/reset', requirePermission(db, 'demo:reset'), asyncHandler(async (req, res) => {
     parseInput(emptyQuery, req.query);
+    if (!deps.demoMode) throw new HttpError(403, 'Demo reset is disabled (set DEMO_MODE=true to enable)');
     const user = currentUser(req);
     const running = await db.disruption.findMany({ where: { investigationStatus: 'RUNNING' }, select: { id: true } });
     if (running.some((d) => orchestrator.isRunning(d.id))) throw conflict('An investigation is running; try the reset again in a few seconds');
-    const summary = await seedDatabase(db);
+    const summary = await seedDatabase(db, { preserveAuditLog: true });
     const actor = await db.user.findUnique({ where: { email: user.email } });
     await writeAudit(db, { action: 'DEMO_RESET', entityType: 'Organisation', userId: actor?.id ?? null, details: { ...summary }, ipAddress: req.ip });
     res.json({ simulated: true, label: SIMULATED_LABEL, message: 'Demo data reset to the initial simulated state.', summary });

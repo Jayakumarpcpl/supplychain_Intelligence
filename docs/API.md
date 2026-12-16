@@ -28,7 +28,7 @@ Errors are JSON: `{ "error": string, "details"?: [{ path, message }] }` with 400
 | GET | `/api/simulate/sample-messages` | disruptions:simulate | ADMIN, PROCUREMENT | - | Sample supplier email and carrier message |
 | POST | `/api/simulate/supplier-update` | disruptions:simulate | ADMIN, PROCUREMENT | `rawMessage`: string, `wait?`: boolean | Simulated supplier email: creates the event and runs the orchestrator (audited) |
 | POST | `/api/simulate/shipment-update` | disruptions:simulate | ADMIN, PROCUREMENT | `rawMessage`: string, `wait?`: boolean | Simulated carrier message (transport delay) (audited) |
-| POST | `/api/simulate/reset` | demo:reset | ADMIN, PROCUREMENT | - | Reset the simulated demo data (audited) |
+| POST | `/api/simulate/reset` | demo:reset | ADMIN | - | Reset the simulated demo data (audited) |
 | GET | `/api/recovery-plans` | recovery:view | ADMIN, PROCUREMENT, INVENTORY, PRODUCTION, FINANCE, EXECUTIVE | - | Recovery plans |
 | GET | `/api/recovery-plans/{id}` | recovery:view | ADMIN, PROCUREMENT, INVENTORY, PRODUCTION, FINANCE, EXECUTIVE | - | Recovery plan with options, approvals and actions |
 | POST | `/api/recovery-plans/{id}/decision` | approvals:decide | ADMIN, PROCUREMENT | `decision`: APPROVE \| REJECT \| MODIFY, `optionKey?`: A \| B \| C \| D \| E, `comment`: string | Approve / reject / request modification (never creates a PO) (audited) |

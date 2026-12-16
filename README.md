@@ -48,8 +48,8 @@ Password for all users: `Demo@1234`
 
 | Role | Email | Can |
 |---|---|---|
-| ADMIN | admin@meridian.demo | everything, incl. audit log |
-| PROCUREMENT | procurement@meridian.demo | simulate events, approve/reject plans, close disruptions, reset demo |
+| ADMIN | admin@meridian.demo | everything, incl. audit log and demo reset |
+| PROCUREMENT | procurement@meridian.demo | simulate events, approve/reject plans, close disruptions |
 | INVENTORY | inventory@meridian.demo | view, progress inventory actions |
 | PRODUCTION | production@meridian.demo | view, progress production actions |
 | FINANCE | finance@meridian.demo | view, progress finance actions |

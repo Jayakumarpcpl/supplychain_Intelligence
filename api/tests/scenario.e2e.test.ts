@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { SAMPLE_CARRIER_MESSAGE, SAMPLE_SUPPLIER_EMAIL } from '../src/domain/sample-messages';
 import { LlmService } from '../src/services/llm';
 import { createApp } from '../src/app';
-import { auth, db, request, resetDb, silentLogger, testApp, type DemoRole } from './helpers';
+import { auth, db, fallbackLlm, request, resetDb, silentLogger, testApp, type DemoRole } from './helpers';
 
 const app = testApp();
 
@@ -210,13 +210,33 @@ describe('failure and alternative scenarios', () => {
     expect(await db.purchaseOrder.count()).toBe(20);
   });
 
-  it('resets the demo to a clean state', async () => {
+  it('accepts only one of two concurrent decisions on the same plan', async () => {
+    const plan = await db.recoveryPlan.findFirstOrThrow({ where: { status: 'PENDING_APPROVAL' } });
+    const headers = await auth('procurement');
+    const decide = (decision: 'APPROVE' | 'REJECT') =>
+      request(app).post(`/api/recovery-plans/${plan.id}/decision`).set(headers).send({ decision, optionKey: 'B', comment: 'concurrent decision' });
+    const statuses = (await Promise.all([decide('APPROVE'), decide('REJECT')])).map((r) => r.status).sort();
+    expect(statuses).toEqual([200, 409]);
+    expect(await db.approval.count({ where: { planId: plan.id } })).toBe(1);
+  });
+
+  it('resets the demo to a clean state (ADMIN only) and keeps the audit history', async () => {
     expect((await request(app).post('/api/simulate/reset').set(await auth('inventory'))).status).toBe(403);
+    expect((await request(app).post('/api/simulate/reset').set(await auth('procurement'))).status).toBe(403);
+    const auditBefore = await db.auditLog.count();
     const res = await request(app).post('/api/simulate/reset').set(await auth('admin'));
     expect(res.status).toBe(200);
     expect(await db.disruption.count()).toBe(0);
+    expect(await db.auditLog.count()).toBe(auditBefore + 1);
     expect(await db.auditLog.count({ where: { action: 'DEMO_RESET' } })).toBe(1);
     const samples = await request(app).get('/api/simulate/sample-messages').set(await auth('procurement'));
     expect(samples.body.supplierEmail).toContain('PO-1007');
+  });
+
+  it('refuses the demo reset when demo mode is off', async () => {
+    const prodLike = createApp({ db, llm: fallbackLlm, logger: silentLogger, demoMode: false });
+    const res = await request(prodLike).post('/api/simulate/reset').set(await auth('admin'));
+    expect(res.status).toBe(403);
+    expect(res.body.error).toContain('DEMO_MODE');
   });
 });

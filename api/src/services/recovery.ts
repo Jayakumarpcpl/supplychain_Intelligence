@@ -27,8 +27,13 @@ export async function decideRecoveryPlan(db: Db, planId: string, user: AuthUser,
 
   const link = `/recovery/${plan.id}`;
   await db.$transaction(async (tx) => {
+    // Conditional status change: a concurrent decision on the same plan matches 0 rows and is rejected.
+    const claimed = await tx.recoveryPlan.updateMany({
+      where: { id: planId, status: { in: ['PENDING_APPROVAL', 'MODIFICATION_REQUESTED'] } },
+      data: { status: PLAN_STATUS[input.decision], approvedOptionKey: input.decision === 'APPROVE' ? (option?.key ?? null) : null },
+    });
+    if (claimed.count === 0) throw conflict('Plan was already decided by another request');
     await tx.approval.create({ data: { planId, userId: user.id, decision: DECISION_MAP[input.decision], optionKey: option?.key ?? null, comment: input.comment } });
-    await tx.recoveryPlan.update({ where: { id: planId }, data: { status: PLAN_STATUS[input.decision], approvedOptionKey: input.decision === 'APPROVE' ? (option?.key ?? null) : null } });
     if (input.decision === 'APPROVE' && option) {
       const actions = [...option.proposedActions].sort((a, b) => a.sequence - b.sequence);
       await tx.recoveryAction.createMany({ data: actions.map((a) => ({ planId, sequence: a.sequence, title: a.title, ownerDepartment: a.ownerDepartment })) });
@@ -77,10 +82,12 @@ export async function advanceRecoveryAction(db: Db, actionId: string, user: Auth
     throw forbidden(`Only ${action.ownerDepartment} (or ADMIN) can update this action`);
   }
   if (NEXT_STATUS[action.status] !== status) throw badRequest(`Cannot move action from ${action.status} to ${status}`);
-  const updated = await db.recoveryAction.update({
-    where: { id: actionId },
+  const moved = await db.recoveryAction.updateMany({
+    where: { id: actionId, status: action.status },
     data: { status, startedAt: status === 'IN_PROGRESS' ? new Date() : undefined, completedAt: status === 'COMPLETED' ? new Date() : undefined },
   });
+  if (moved.count === 0) throw conflict('Action was updated by another request');
+  const updated = await db.recoveryAction.findUniqueOrThrow({ where: { id: actionId } });
   await writeAudit(db, { action: 'RECOVERY_ACTION_UPDATED', entityType: 'RecoveryAction', entityId: actionId, userId: user.id, details: { from: action.status, to: status, title: action.title }, ipAddress: ip ?? null });
   const remaining = await db.recoveryAction.count({ where: { planId: action.planId, status: { not: 'COMPLETED' } } });
   if (remaining === 0) {
@@ -102,10 +109,12 @@ export async function closeDisruption(db: Db, disruptionId: string, user: AuthUs
   if (!plan || plan.status !== 'APPROVED') throw conflict('The recovery plan must be approved before closing');
   if (plan.actions.some((a) => a.status !== 'COMPLETED')) throw conflict('All recovery actions must be completed before closing');
   const estimated = plan.options.find((o) => o.key === plan.approvedOptionKey)?.estimatedCost ?? null;
-  const closed = await db.disruption.update({
-    where: { id: disruptionId },
+  const closedNow = await db.disruption.updateMany({
+    where: { id: disruptionId, status: { not: 'CLOSED' } },
     data: { status: 'CLOSED', closedAt: new Date(), finalOutcome: input.finalOutcome, actualCost: input.actualCost },
   });
+  if (closedNow.count === 0) throw conflict('Disruption is already closed');
+  const closed = await db.disruption.findUniqueOrThrow({ where: { id: disruptionId } });
   await writeAudit(db, {
     action: 'DISRUPTION_CLOSED',
     entityType: 'Disruption',
