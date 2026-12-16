@@ -1,0 +1,21 @@
+# Optional PostgreSQL for the PostgreSQL-ready schema. The prototype runs on SQLite by default.
+services:
+  db:
+    image: postgres:16
+    container_name: supplychainiq-db
+    environment:
+      POSTGRES_DB: supplychainiq
+      POSTGRES_USER: supplychainiq
+      POSTGRES_PASSWORD: supplychainiq # local demo only
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supplychainiq -d supplychainiq"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
