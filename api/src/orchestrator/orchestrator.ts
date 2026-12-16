@@ -25,6 +25,13 @@ export type InvestigationResult = { status: 'COMPLETED' | 'PARTIAL' | 'FAILED' |
 
 const PRIORITY_RANK = { LOW: 0, MEDIUM: 1, HIGH: 2 } as const;
 
+/** On API startup: runs interrupted by a restart can never finish, so mark them FAILED (re-run is then possible). */
+export async function recoverInterruptedRuns(db: Db): Promise<number> {
+  await db.disruption.updateMany({ where: { investigationStatus: 'RUNNING', status: 'INVESTIGATING' }, data: { status: 'OPEN' } });
+  const result = await db.disruption.updateMany({ where: { investigationStatus: 'RUNNING' }, data: { investigationStatus: 'FAILED' } });
+  return result.count;
+}
+
 /** Transport delays: stock must last until the revised arrival. Supplier delays: the reported delay. */
 export function exposureDays(m: SupplierMonitoringOutput['data'], today: Date): number {
   if (m.kind === 'SUPPLIER_DELAY') return m.delayDays;
@@ -77,9 +84,25 @@ export class Orchestrator {
       const event = disruption.events[0];
       const outcomes = await this.runGraph(disruptionId, disruption.reference, event, ctx);
       return await this.finish(disruptionId, outcomes);
+    } catch (error) {
+      return await this.abort(disruptionId, error);
     } finally {
       this.running.delete(disruptionId);
     }
+  }
+
+  /** Unexpected error outside a step: never leave the disruption stuck in RUNNING. */
+  private async abort(disruptionId: string, error: unknown): Promise<InvestigationResult> {
+    this.options.logger.error('Investigation aborted', { disruptionId, reason: error instanceof Error ? error.message : 'unknown' });
+    const { db } = this.options;
+    const current = await db.disruption.findUnique({ where: { id: disruptionId } }).catch(() => null);
+    if (current) {
+      await db.disruption
+        .update({ where: { id: disruptionId }, data: { investigationStatus: 'FAILED', status: current.status === 'INVESTIGATING' ? 'OPEN' : current.status } })
+        .catch(() => undefined);
+    }
+    this.events.emit({ type: 'done', disruptionId, investigationStatus: 'FAILED' });
+    return { status: 'FAILED', disruptionId };
   }
 
   private async runGraph(disruptionId: string, reference: string, event: { rawMessage: string; source: string } | undefined, ctx: AgentContext): Promise<StepOutcome<unknown>[]> {
@@ -147,7 +170,7 @@ export class Orchestrator {
       lineDaysLost: s4.output?.data.lineDaysLost ?? 0,
     }, ctx);
     const all = [s1, s2, s3, s4, s5, s6, s7];
-    if (s7.output) await saveRecoveryPlan(d.db, disruptionId, s7.output, all.some((s) => s.status !== 'COMPLETED'));
+    if (s7.output) await saveRecoveryPlan(d.db, disruptionId, s7.output, all.some((s) => s.status !== 'COMPLETED'), !s7.reused);
     return all;
   }
 

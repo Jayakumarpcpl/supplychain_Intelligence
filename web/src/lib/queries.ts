@@ -38,7 +38,8 @@ export const useDisruptions = (filters: DisruptionFilters = {}) =>
   useQuery({ queryKey: queryKeys.disruptions(filters), queryFn: () => api.disruptions(filters) });
 export const useDisruption = (id: string) => useQuery({ queryKey: queryKeys.disruption(id), queryFn: () => api.disruption(id) });
 
-const isLive = (view: InvestigationView | undefined) => Boolean(view && (view.isRunning || view.investigationStatus === 'RUNNING'));
+// The server's in-process flag is authoritative; a stale RUNNING status must not keep polling forever.
+const isLive = (view: InvestigationView | undefined) => Boolean(view?.isRunning);
 
 /** Investigation view. Polls every 3s while running as a fallback to the SSE stream. */
 export const useInvestigation = (id: string) =>

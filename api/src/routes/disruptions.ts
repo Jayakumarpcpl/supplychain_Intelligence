@@ -45,24 +45,41 @@ export function disruptionsRouter(deps: RouteDeps): Router {
   r.get('/:id/investigation/stream', requirePermission(db, 'disruptions:view'), asyncHandler(async (req, res) => {
     const { id } = parseInput(idParams, req.params);
     parseInput(emptyQuery, req.query);
-    const snapshot = await investigationView(db, id, orchestrator.isRunning(id));
+    // Subscribe before reading the snapshot so a run that finishes meanwhile cannot be missed.
+    const buffered: InvestigationEvent[] = [];
+    let forward: ((event: InvestigationEvent) => void) | null = null;
+    const unsubscribe = orchestrator.events.subscribe(id, (event) => (forward ? forward(event) : buffered.push(event)));
+    let snapshot;
+    try {
+      snapshot = await investigationView(db, id, orchestrator.isRunning(id));
+    } catch (error) {
+      unsubscribe();
+      throw error;
+    }
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     sse(res, 'snapshot', snapshot);
-    if (!snapshot.isRunning && snapshot.investigationStatus !== 'RUNNING') {
-      sse(res, 'done', { type: 'done', disruptionId: id, investigationStatus: snapshot.investigationStatus });
+    const finished = buffered.some((e) => e.type === 'done') || !orchestrator.isRunning(id);
+    if (finished) {
+      unsubscribe();
+      const status = (await db.disruption.findUnique({ where: { id }, select: { investigationStatus: true } }))?.investigationStatus ?? snapshot.investigationStatus;
+      sse(res, 'done', { type: 'done', disruptionId: id, investigationStatus: status });
       res.end();
       return;
     }
     const heartbeat = setInterval(() => res.write(': keep-alive\n\n'), 15000);
-    const unsubscribe = orchestrator.events.subscribe(id, (event: InvestigationEvent) => {
-      sse(res, event.type, event);
-      if (event.type === 'done') cleanup();
-    });
-    function cleanup() {
+    let closed = false;
+    const cleanup = () => {
+      if (closed) return;
+      closed = true;
       clearInterval(heartbeat);
       unsubscribe();
       res.end();
-    }
+    };
+    forward = (event) => {
+      sse(res, event.type, event);
+      if (event.type === 'done') cleanup();
+    };
+    buffered.forEach((event) => forward?.(event));
     req.on('close', cleanup);
   }));
 

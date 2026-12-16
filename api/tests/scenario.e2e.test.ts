@@ -210,6 +210,24 @@ describe('failure and alternative scenarios', () => {
     expect(await db.purchaseOrder.count()).toBe(20);
   });
 
+  it('supports request-modification then reject on a plan, and closes stale SSE streams', async () => {
+    const disruption = await db.disruption.findFirstOrThrow({ where: { type: 'TRANSPORT_DELAY' }, include: { recoveryPlan: true } });
+    const planId = disruption.recoveryPlan?.id ?? '';
+    const headers = await auth('procurement');
+    const modify = await request(app).post(`/api/recovery-plans/${planId}/decision`).set(headers).send({ decision: 'MODIFY', comment: 'Check carrier capacity first' });
+    expect(modify.body.status).toBe('MODIFICATION_REQUESTED');
+    expect(await db.notification.count({ where: { title: { startsWith: 'Modification requested' } } })).toBeGreaterThan(0);
+    const reject = await request(app).post(`/api/recovery-plans/${planId}/decision`).set(headers).send({ decision: 'REJECT', comment: 'Carrier confirmed the new ETA' });
+    expect(reject.body.status).toBe('REJECTED');
+    expect((await db.disruption.findUniqueOrThrow({ where: { id: disruption.id } })).status).toBe('REJECTED');
+    expect(await db.approval.count({ where: { planId } })).toBe(2);
+    expect(await db.recoveryAction.count({ where: { planId } })).toBe(0);
+
+    await db.disruption.update({ where: { id: disruption.id }, data: { investigationStatus: 'RUNNING' } });
+    const stream = await request(app).get(`/api/disruptions/${disruption.id}/investigation/stream`).set(headers);
+    expect(stream.text).toContain('event: done');
+  });
+
   it('accepts only one of two concurrent decisions on the same plan', async () => {
     const plan = await db.recoveryPlan.findFirstOrThrow({ where: { status: 'PENDING_APPROVAL' } });
     const headers = await auth('procurement');

@@ -81,35 +81,42 @@ export async function saveRiskAssessment(db: Db, disruptionId: string, out: Risk
   await db.disruption.update({ where: { id: disruptionId }, data: { severity: out.data.severity } });
 }
 
-/** Creates the recovery plan once (PENDING_APPROVAL). A re-run never replaces a plan that already exists. */
-export async function saveRecoveryPlan(db: Db, disruptionId: string, out: ResponseCoordinationOutput, isPartial: boolean): Promise<void> {
+function optionRows(out: ResponseCoordinationOutput) {
+  return out.data.options.map((o) => ({
+    key: o.key,
+    title: o.title,
+    description: o.description,
+    estimatedCost: o.estimatedCost,
+    costFormula: o.costFormula,
+    timeToRecoverDays: o.timeToRecoverDays,
+    coveredQty: o.coveredQty,
+    feasible: o.feasible,
+    recommended: o.recommended,
+    responsibleDepartment: o.responsibleDepartment,
+    advantages: o.advantages.join('\n'),
+    limitations: o.limitations.join('\n'),
+    rationale: o.rationale,
+    proposedActions: { create: o.proposedActions.map((a, i) => ({ sequence: i + 1, title: a.title, ownerDepartment: a.ownerDepartment })) },
+  }));
+}
+
+const REPLACEABLE = ['PENDING_APPROVAL', 'MODIFICATION_REQUESTED'];
+
+/**
+ * Creates the recovery plan (PENDING_APPROVAL). When a re-run produced a new response (`regenerated`), an undecided
+ * plan is replaced; an approved or rejected plan is never changed.
+ */
+export async function saveRecoveryPlan(db: Db, disruptionId: string, out: ResponseCoordinationOutput, isPartial: boolean, regenerated: boolean): Promise<void> {
+  const fields = { recommendedOptionKey: out.data.recommendedOptionKey, summary: out.data.narrativeSummary, narrativeSource: out.data.narrativeSource, isPartial };
   const existing = await db.recoveryPlan.findUnique({ where: { disruptionId } });
-  if (existing) return;
-  await db.recoveryPlan.create({
-    data: {
-      disruptionId,
-      recommendedOptionKey: out.data.recommendedOptionKey,
-      summary: out.data.narrativeSummary,
-      narrativeSource: out.data.narrativeSource,
-      isPartial,
-      options: {
-        create: out.data.options.map((o) => ({
-          key: o.key,
-          title: o.title,
-          description: o.description,
-          estimatedCost: o.estimatedCost,
-          costFormula: o.costFormula,
-          timeToRecoverDays: o.timeToRecoverDays,
-          coveredQty: o.coveredQty,
-          feasible: o.feasible,
-          recommended: o.recommended,
-          responsibleDepartment: o.responsibleDepartment,
-          advantages: o.advantages.join('\n'),
-          limitations: o.limitations.join('\n'),
-          rationale: o.rationale,
-          proposedActions: { create: o.proposedActions.map((a, i) => ({ sequence: i + 1, title: a.title, ownerDepartment: a.ownerDepartment })) },
-        })),
-      },
-    },
-  });
+  if (!existing) {
+    await db.recoveryPlan.create({ data: { disruptionId, ...fields, options: { create: optionRows(out) } } });
+    return;
+  }
+  if (!regenerated && existing.isPartial === isPartial) return;
+  if (!REPLACEABLE.includes(existing.status)) return;
+  await db.$transaction([
+    db.recoveryOption.deleteMany({ where: { planId: existing.id } }),
+    db.recoveryPlan.update({ where: { id: existing.id }, data: { ...fields, status: 'PENDING_APPROVAL', options: { create: optionRows(out) } } }),
+  ]);
 }

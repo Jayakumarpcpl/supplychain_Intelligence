@@ -64,16 +64,19 @@ flowchart TD
   A7["7. ResponseCoordinationAgent<br/>options A-E from calculators, LLM narrative"] --> PLAN
   PLAN["RecoveryPlan PENDING_APPROVAL"] --> APPROVAL{"Procurement decision"}
   APPROVAL -->|APPROVE| ACTIONS["RecoveryActions + Notifications<br/>(no PO created)"]
-  APPROVAL -->|REJECT / MODIFY| HIST["Approval history"]
+  APPROVAL -->|REJECT| HIST["Approval history"]
+  APPROVAL -->|MODIFY| REWORK["Plan returned with comment<br/>(stays open for a new decision)"]
   ACTIONS --> CLOSE["Close disruption: actual vs estimated cost"]
 ```
 
 Orchestrator behaviour (`api/src/orchestrator`):
 
 - **Idempotency**: each step has `idempotencyKey = disruptionId:agentName:version` (unique). A COMPLETED step is reused on
-  re-run, a failed one is retried by updating the same row. Duplicate simulation triggers return the existing disruption.
+  re-run when its input is unchanged; if upstream results changed (e.g. a previously failed step now succeeds) it re-runs on the
+  same row, and an undecided plan is regenerated. Decided plans are never changed. Duplicate simulation triggers return the existing disruption.
 - **Failure handling**: one retry per step, then `FAILED`. Steps whose required inputs are missing are `SKIPPED`; optional
   inputs (production impact, alternatives) degrade the report to `PARTIAL` instead of failing it.
+- **Crash safety**: an unexpected error marks the run FAILED and emits `done`; on startup, runs interrupted by a restart are marked FAILED so they can be re-run.
 - **Live progress**: `InvestigationEvents` emits `step`/`done` events, streamed by `GET /api/disruptions/:id/investigation/stream` (SSE).
 - **Persistence**: `AgentExecution` (+ `AgentFinding`) per step, then `AffectedPurchaseOrder`, `AlternativeSupplierRecommendation`,
   `RiskAssessment` and a `RecoveryPlan` with `RecoveryOption` + `ProposedAction` rows.

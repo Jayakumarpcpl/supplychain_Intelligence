@@ -1,13 +1,9 @@
-import type { AgentDataMap, AgentName, AgentOutput, InvestigationStep, InvestigationView, RecordType, SupportingRecord } from './types';
+import type { AgentDataMap, AgentName, AgentOutput, InvestigationView, RecordType, SupportingRecord } from './types';
 
 /** Typed output of a completed step. Shapes follow each agent's zod output schema in the API. */
 export function stepOutput<K extends AgentName>(view: InvestigationView | undefined, agentName: K): AgentOutput<AgentDataMap[K]> | null {
   const step = view?.steps.find((s) => s.agentName === agentName);
   return step?.status === 'COMPLETED' && step.output ? (step.output as AgentOutput<AgentDataMap[K]>) : null;
-}
-
-export function typedOutput<K extends AgentName>(step: InvestigationStep & { agentName: K }): AgentOutput<AgentDataMap[K]> | null {
-  return step.output ? (step.output as AgentOutput<AgentDataMap[K]>) : null;
 }
 
 export interface InputEntry {

@@ -59,7 +59,7 @@ function RerunPanel({ view, onStarted }: { view: InvestigationView; onStarted: (
   const rerun = useRerunInvestigation();
   const toast = useToast();
   const [result, setResult] = useState<RerunResult | null>(null);
-  const running = view.isRunning || view.investigationStatus === 'RUNNING';
+  const running = view.isRunning;
 
   const start = () =>
     rerun.mutate(view.disruptionId, {
@@ -153,7 +153,7 @@ export function InvestigationPage() {
   const disruption = useDisruption(id);
   const stream = useInvestigationStream(id, restartKey);
   const view = investigation.data;
-  const running = Boolean(view && (view.isRunning || view.investigationStatus === 'RUNNING'));
+  const running = Boolean(view?.isRunning);
   const planId = disruption.data?.recoveryPlan?.id ?? null;
 
   return (

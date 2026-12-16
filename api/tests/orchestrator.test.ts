@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Orchestrator, exposureDays, rescheduleCandidate } from '../src/orchestrator/orchestrator';
+import { Orchestrator, exposureDays, recoverInterruptedRuns, rescheduleCandidate } from '../src/orchestrator/orchestrator';
 import { defaultAgents, type AgentRegistry } from '../src/orchestrator/registry';
 import { InvestigationEvents, type InvestigationEvent } from '../src/orchestrator/events';
 import { intakeMessage } from '../src/services/intake';
@@ -82,6 +82,44 @@ describe('Orchestrator', () => {
     expect(await db.agentExecution.count({ where: { disruptionId: intake.disruptionId } })).toBe(7);
     const inventory = await db.agentExecution.findFirstOrThrow({ where: { disruptionId: intake.disruptionId, agentName: 'InventoryIntelligenceAgent' } });
     expect(inventory.attempt).toBe(2);
+  });
+
+  it('re-runs downstream steps after a partial run and regenerates the undecided plan', async () => {
+    const intake = await newDisruption();
+    await new Orchestrator({ db, llm: fallbackLlm, logger: silentLogger, agents: failing('alternatives', { calls: 0 }) }).runInvestigation(intake.disruptionId, null);
+    const retry = await new Orchestrator({ db, llm: fallbackLlm, logger: silentLogger }).runInvestigation(intake.disruptionId, null);
+    expect(retry.status).toBe('COMPLETED');
+    expect(await db.agentExecution.count({ where: { disruptionId: intake.disruptionId } })).toBe(7);
+    const plan = await db.recoveryPlan.findUniqueOrThrow({ where: { disruptionId: intake.disruptionId }, include: { options: true } });
+    expect(plan.isPartial).toBe(false);
+    expect(plan.options.find((o) => o.key === 'A')).toMatchObject({ feasible: true, estimatedCost: 12400 });
+    expect(await db.recoveryPlan.count()).toBe(1);
+  });
+
+  it('never leaves a disruption RUNNING when an unexpected error occurs', async () => {
+    const intake = await newDisruption();
+    const events: InvestigationEvent[] = [];
+    const bus = new InvestigationEvents();
+    bus.subscribe(intake.disruptionId, (e) => events.push(e));
+    const brokenDb = new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop === 'affectedPurchaseOrder') return { upsert: async () => { throw new Error('db down'); } };
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    const orchestrator = new Orchestrator({ db: brokenDb, llm: fallbackLlm, logger: silentLogger, events: bus });
+    const result = await orchestrator.runInvestigation(intake.disruptionId, null);
+    expect(result.status).toBe('FAILED');
+    expect(orchestrator.isRunning(intake.disruptionId)).toBe(false);
+    expect(await db.disruption.findUniqueOrThrow({ where: { id: intake.disruptionId } })).toMatchObject({ investigationStatus: 'FAILED', status: 'OPEN' });
+    expect(events.at(-1)).toEqual({ type: 'done', disruptionId: intake.disruptionId, investigationStatus: 'FAILED' });
+  });
+
+  it('marks runs interrupted by a restart as FAILED on startup', async () => {
+    const intake = await newDisruption();
+    await db.disruption.update({ where: { id: intake.disruptionId }, data: { investigationStatus: 'RUNNING', status: 'INVESTIGATING' } });
+    expect(await recoverInterruptedRuns(db)).toBe(1);
+    expect(await db.disruption.findUniqueOrThrow({ where: { id: intake.disruptionId } })).toMatchObject({ investigationStatus: 'FAILED', status: 'OPEN' });
   });
 
   it('returns ALREADY_RUNNING for a concurrent trigger', async () => {

@@ -22,6 +22,18 @@ export interface StepDeps {
 
 export const toJson = (value: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 
+/** Key-order independent JSON (PostgreSQL jsonb does not preserve key order). */
+export function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined).sort(([a], [b]) => a.localeCompare(b));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+const sameInput = (stored: unknown, input: unknown): boolean => stableStringify(stored) === stableStringify(toJson(input));
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Marks a step SKIPPED because a required dependency did not complete. */
@@ -50,8 +62,9 @@ async function attempt<I extends ZodType, O extends ZodType<AgentOutputBase>>(ag
 }
 
 /**
- * Runs one agent idempotently: a COMPLETED execution with the same key is reused instead of re-run.
- * Failed steps are retried once, then recorded as FAILED (the same row is updated, never duplicated).
+ * Runs one agent idempotently: a COMPLETED execution with the same key AND the same input is reused instead of
+ * re-run. If upstream results changed (different input), the step re-runs on the same row. Failed steps are
+ * retried once, then recorded as FAILED. Rows are updated, never duplicated.
  */
 export async function runStep<I extends ZodType, O extends ZodType<AgentOutputBase>>(
   deps: StepDeps,
@@ -62,7 +75,7 @@ export async function runStep<I extends ZodType, O extends ZodType<AgentOutputBa
 ): Promise<StepOutcome<z.infer<O>>> {
   const key = idempotencyKey(disruptionId, agent.name, agent.version);
   const existing = await deps.db.agentExecution.findUnique({ where: { idempotencyKey: key } });
-  if (existing?.status === 'COMPLETED' && existing.output) {
+  if (existing?.status === 'COMPLETED' && existing.output && sameInput(existing.input, input)) {
     deps.events.emit({ type: 'step', disruptionId, agentName: agent.name, status: 'COMPLETED', durationMs: existing.durationMs, reused: true });
     return { status: 'COMPLETED', output: agent.outputSchema.parse(existing.output), reused: true };
   }
