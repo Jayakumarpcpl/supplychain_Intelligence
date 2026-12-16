@@ -296,7 +296,16 @@ export async function impactReport(db: Db, disruptionId: string) {
     alternatives: outputs.alternatives?.data.alternatives ?? [],
     financialImpact: outputs.risk?.data ?? null,
     recommendation: plan
-      ? { planId: plan.id, status: plan.status, recommendedOptionKey: plan.recommendedOptionKey, approvedOptionKey: plan.approvedOptionKey, summary: plan.summary, narrativeSource: plan.narrativeSource, isPartial: plan.isPartial, options: plan.options }
+      ? {
+          planId: plan.id,
+          status: plan.status,
+          recommendedOptionKey: plan.recommendedOptionKey,
+          approvedOptionKey: plan.approvedOptionKey,
+          summary: plan.summary,
+          narrativeSource: plan.narrativeSource,
+          isPartial: plan.isPartial,
+          options: plan.options.map((o) => ({ ...o, advantages: o.advantages.split('\n').filter(Boolean), limitations: o.limitations.split('\n').filter(Boolean) })),
+        }
       : null,
     approvals: plan?.approvals ?? [],
     actions: plan?.actions ?? [],
