@@ -32,7 +32,7 @@ const optionSchema = z.object({
   description: z.string(),
   estimatedCost: z.number(),
   costFormula: z.string(),
-  costInputs: z.record(z.union([z.number(), z.string(), z.null()])),
+  costInputs: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
   timeToRecoverDays: z.number(),
   coveredQty: z.number(),
   feasible: z.boolean(),

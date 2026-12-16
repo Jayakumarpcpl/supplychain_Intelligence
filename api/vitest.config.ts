@@ -11,7 +11,7 @@ export default defineConfig({
     hookTimeout: 60000,
     env: {
       NODE_ENV: 'test',
-      DATABASE_URL: 'file:./test.db',
+      DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'file:./test.db',
       JWT_SECRET: 'test-only-jwt-secret-value-1234567890',
       LLM_PROVIDER: 'none',
       AGENT_STEP_DELAY_MS: '0',

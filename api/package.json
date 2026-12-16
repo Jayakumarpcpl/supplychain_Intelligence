@@ -12,16 +12,19 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "db:migrate": "prisma migrate dev",
+    "db:generate": "prisma generate",
+    "db:postgres-schema": "node scripts/postgres-schema.mjs",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma migrate reset --force",
-    "scenario": "tsx scripts/run-scenario.ts"
+    "scenario": "tsx scripts/run-scenario.ts",
+    "docs:api": "tsx scripts/generate-api-docs.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@asteasolutions/zod-to-openapi": "^7.3.4",
+    "@asteasolutions/zod-to-openapi": "^9.3.0",
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
@@ -31,7 +34,7 @@
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "swagger-ui-express": "^5.0.1",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

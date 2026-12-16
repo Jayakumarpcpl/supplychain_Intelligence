@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
-import type { z, ZodTypeAny } from 'zod';
-import type { Agent, AgentContext } from '../agents/types';
+import type { z, ZodType } from 'zod';
+import type { Agent, AgentContext, AgentOutputBase } from '../agents/types';
 import type { Db } from '../db/client';
 import type { Logger } from '../services/logger';
 import type { InvestigationEvents } from './events';
@@ -36,7 +36,7 @@ export async function skipStep(deps: StepDeps, disruptionId: string, agent: { na
   return { status: 'SKIPPED', output: null, reused: false };
 }
 
-async function attempt<I extends ZodTypeAny, O extends ZodTypeAny>(agent: Agent<I, O>, input: z.infer<I>, ctx: AgentContext, retries: number, logger: Logger): Promise<z.infer<O>> {
+async function attempt<I extends ZodType, O extends ZodType<AgentOutputBase>>(agent: Agent<I, O>, input: z.infer<I>, ctx: AgentContext, retries: number, logger: Logger): Promise<z.infer<O>> {
   let lastError: unknown;
   for (let i = 0; i <= retries; i += 1) {
     try {
@@ -53,7 +53,7 @@ async function attempt<I extends ZodTypeAny, O extends ZodTypeAny>(agent: Agent<
  * Runs one agent idempotently: a COMPLETED execution with the same key is reused instead of re-run.
  * Failed steps are retried once, then recorded as FAILED (the same row is updated, never duplicated).
  */
-export async function runStep<I extends ZodTypeAny, O extends ZodTypeAny>(
+export async function runStep<I extends ZodType, O extends ZodType<AgentOutputBase>>(
   deps: StepDeps,
   disruptionId: string,
   agent: Agent<I, O>,
@@ -86,7 +86,7 @@ export async function runStep<I extends ZodTypeAny, O extends ZodTypeAny>(
       }),
       deps.db.agentFinding.deleteMany({ where: { executionId: execution.id } }),
       deps.db.agentFinding.createMany({
-        data: (output.findings as { message: string; severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' }[]).map((f) => ({ ...f, disruptionId, executionId: execution.id })),
+        data: output.findings.map((f) => ({ ...f, disruptionId, executionId: execution.id })),
       }),
     ]);
     deps.events.emit({ type: 'step', disruptionId, agentName: agent.name, status: 'COMPLETED', durationMs });

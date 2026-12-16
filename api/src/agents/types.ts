@@ -1,4 +1,4 @@
-import { z, type ZodTypeAny } from 'zod';
+import { z, type ZodType } from 'zod';
 import type { AuthUser } from '../types/auth';
 import type { LlmService } from '../services/llm';
 import type { Logger } from '../services/logger';
@@ -45,7 +45,9 @@ export interface AgentContext {
   settings: CostSettings;
 }
 
-export interface Agent<I extends ZodTypeAny, O extends ZodTypeAny> {
+export type AgentOutputBase = z.infer<typeof agentOutputBaseSchema>;
+
+export interface Agent<I extends ZodType, O extends ZodType<AgentOutputBase>> {
   name: string;
   version: string;
   inputSchema: I;
@@ -56,7 +58,7 @@ export interface Agent<I extends ZodTypeAny, O extends ZodTypeAny> {
 /** Raised when the input cannot be matched to real records (e.g. unknown supplier). */
 export class AgentValidationError extends Error {}
 
-export function defineAgent<I extends ZodTypeAny, O extends ZodTypeAny>(agent: Agent<I, O>): Agent<I, O> {
+export function defineAgent<I extends ZodType, O extends ZodType<AgentOutputBase>>(agent: Agent<I, O>): Agent<I, O> {
   return {
     ...agent,
     async run(input, ctx) {

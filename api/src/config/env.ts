@@ -24,7 +24,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const parsed = envSchema.safeParse(source);
   if (!parsed.success) {
     // Report only the variable names that failed, never their values.
-    const names = parsed.error.issues.map((issue) => issue.path.join('.')).join(', ');
+    const names = parsed.error.issues.map((issue) => issue.path.map(String).join('.')).join(', ');
     throw new Error(`Invalid environment configuration: ${names}`);
   }
   return parsed.data;

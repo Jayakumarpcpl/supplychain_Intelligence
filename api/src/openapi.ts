@@ -1,5 +1,5 @@
 import { OpenAPIRegistry, OpenApiGeneratorV3, extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
-import { z, type AnyZodObject } from 'zod';
+import { z, type ZodObject } from 'zod';
 import { PERMISSIONS, type Permission } from './config/permissions';
 import { loginSchema } from './routes/auth';
 import { actionUpdateBody, auditQuery, closeDisruptionBody, decisionBody, disruptionQuery, inventoryQuery, simulateMessageBody } from './routes/schemas';
@@ -13,8 +13,8 @@ interface RouteDoc {
   path: string;
   summary: string;
   permission?: Permission;
-  body?: AnyZodObject;
-  query?: AnyZodObject;
+  body?: ZodObject;
+  query?: ZodObject;
   params?: string[];
   stateChange?: boolean;
 }

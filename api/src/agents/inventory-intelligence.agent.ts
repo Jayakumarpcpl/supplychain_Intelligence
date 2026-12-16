@@ -44,7 +44,7 @@ export const inventoryIntelligenceOutput = agentOutputBaseSchema.extend({
     surplusWarehouseCodes: z.array(z.string()),
     transferCandidates: z.array(transferSchema),
     transferableQty: z.number(),
-    formulas: z.record(z.string()),
+    formulas: z.record(z.string(), z.string()),
   }),
 });
 export type InventoryIntelligenceOutput = z.infer<typeof inventoryIntelligenceOutput>;

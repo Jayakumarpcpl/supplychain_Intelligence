@@ -22,7 +22,7 @@ const costLineSchema = z.object({
   value: z.number(),
   basis: z.enum(['ACTUAL', 'ESTIMATE']),
   formula: z.string(),
-  inputs: z.record(z.union([z.number(), z.string(), z.null()])),
+  inputs: z.record(z.string(), z.union([z.number(), z.string(), z.null()])),
 });
 export type CostLine = z.infer<typeof costLineSchema>;
 

@@ -7,6 +7,7 @@ coverage/
 *.db
 *.db-journal
 api/prisma/*.db*
+api/prisma/postgres/
 *.log
 .DS_Store
 .vscode/*

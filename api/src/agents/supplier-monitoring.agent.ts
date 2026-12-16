@@ -26,7 +26,7 @@ export const supplierMonitoringOutput = agentOutputBaseSchema.extend({
     newExpectedDate: isoDateSchema,
     reason: z.string(),
     parserSource: z.enum(['AI', 'FALLBACK']),
-    parsed: z.record(z.unknown()),
+    parsed: z.record(z.string(), z.unknown()),
   }),
 });
 export type SupplierMonitoringOutput = z.infer<typeof supplierMonitoringOutput>;
