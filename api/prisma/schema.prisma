@@ -1,0 +1,622 @@
+// SupplyChainIQ data model.
+// Prototype runs on SQLite; the schema is PostgreSQL-ready (switch `provider` to "postgresql").
+// JSON columns are used only for agent input/output logs and audit details, never for business data.
+
+generator client {
+  provider   = "prisma-client-js"
+  // Binary engine runs as a separate process, so it also works on Windows ARM64 (x64 emulation).
+  engineType = "binary"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PROCUREMENT
+  INVENTORY
+  PRODUCTION
+  FINANCE
+  EXECUTIVE
+}
+
+enum ApprovalStatus {
+  APPROVED
+  PENDING
+  REJECTED
+}
+
+enum PurchaseOrderStatus {
+  OPEN
+  PARTIAL
+  RECEIVED
+  DELAYED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum DisruptionType {
+  SUPPLIER_DELAY
+  TRANSPORT_DELAY
+}
+
+enum DisruptionStatus {
+  OPEN
+  INVESTIGATING
+  PENDING_APPROVAL
+  IN_RECOVERY
+  REJECTED
+  CLOSED
+}
+
+enum InvestigationStatus {
+  NOT_STARTED
+  RUNNING
+  COMPLETED
+  PARTIAL
+  FAILED
+}
+
+enum AgentExecutionStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  SKIPPED
+}
+
+enum RecoveryPlanStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  MODIFICATION_REQUESTED
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+  MODIFY
+}
+
+enum ActionStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum Department {
+  PROCUREMENT
+  INVENTORY
+  PRODUCTION
+  FINANCE
+}
+
+enum ShipmentMode {
+  SEA
+  AIR
+  ROAD
+}
+
+enum ShipmentStatus {
+  IN_TRANSIT
+  DELAYED
+  DELIVERED
+}
+
+enum NarrativeSource {
+  AI
+  FALLBACK
+}
+
+model Organisation {
+  id             String                @id @default(cuid())
+  code           String                @unique
+  name           String
+  // Fixed "today" for the simulated scenario so demo numbers are reproducible.
+  simulationDate DateTime
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  settings       OrganisationSetting[]
+  users          User[]
+}
+
+// Sample cost assumptions (e.g. freight per unit). Labelled isSampleAssumption.
+model OrganisationSetting {
+  id                 String       @id @default(cuid())
+  organisationId     String
+  key                String
+  label              String
+  value              Float
+  unit               String
+  isSampleAssumption Boolean      @default(true)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  organisation       Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, key])
+}
+
+model User {
+  id             String         @id @default(cuid())
+  organisationId String
+  email          String         @unique
+  name           String
+  role           Role
+  passwordHash   String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organisation   Organisation   @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  approvals      Approval[]
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+
+  @@index([role])
+}
+
+model Supplier {
+  id              String                              @id @default(cuid())
+  code            String                              @unique
+  name            String                              @unique
+  country         String
+  approvalStatus  ApprovalStatus
+  certification   String
+  onTimeRate      Float
+  avgLeadTimeDays Int
+  qualityRating   Float
+  contactEmail    String
+  createdAt       DateTime                            @default(now())
+  updatedAt       DateTime                            @updatedAt
+  materials       SupplierMaterial[]
+  purchaseOrders  PurchaseOrder[]
+  disruptions     Disruption[]
+  recommendations AlternativeSupplierRecommendation[]
+}
+
+model Material {
+  id           String                          @id @default(cuid())
+  code         String                          @unique
+  name         String
+  category     String
+  unit         String
+  createdAt    DateTime                        @default(now())
+  updatedAt    DateTime                        @updatedAt
+  suppliers    SupplierMaterial[]
+  inventory    Inventory[]
+  poItems      PurchaseOrderItem[]
+  requirements ProductionMaterialRequirement[]
+  disruptions  Disruption[]
+}
+
+model SupplierMaterial {
+  id           String   @id @default(cuid())
+  supplierId   String
+  materialId   String
+  unitPrice    Float
+  leadTimeDays Int
+  availableQty Int
+  compatible   Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  supplier     Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  material     Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([supplierId, materialId])
+  @@index([materialId])
+}
+
+model Warehouse {
+  id         String              @id @default(cuid())
+  code       String              @unique
+  name       String
+  city       String
+  facilityId String?
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+  facility   ProductionFacility? @relation(fields: [facilityId], references: [id])
+  inventory  Inventory[]
+  shipments  Shipment[]
+}
+
+model Inventory {
+  id                  String    @id @default(cuid())
+  warehouseId         String
+  materialId          String
+  currentQty          Int
+  reservedQty         Int
+  reorderThreshold    Int
+  avgDailyConsumption Float
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  warehouse           Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  material            Material  @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([warehouseId, materialId])
+  @@index([materialId])
+}
+
+model PurchaseOrder {
+  id           String                  @id @default(cuid())
+  poNumber     String                  @unique
+  supplierId   String
+  // Receiving warehouse for this order.
+  warehouseId  String?
+  status       PurchaseOrderStatus
+  priority     Priority                @default(MEDIUM)
+  orderedDate  DateTime
+  expectedDate DateTime
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+  supplier     Supplier                @relation(fields: [supplierId], references: [id])
+  items        PurchaseOrderItem[]
+  affectedBy   AffectedPurchaseOrder[]
+  shipments    Shipment[]
+
+  @@index([supplierId, status])
+}
+
+model PurchaseOrderItem {
+  id              String        @id @default(cuid())
+  purchaseOrderId String
+  materialId      String
+  qty             Int
+  receivedQty     Int           @default(0)
+  unitPrice       Float
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  material        Material      @relation(fields: [materialId], references: [id])
+
+  @@unique([purchaseOrderId, materialId])
+  @@index([materialId])
+}
+
+model Shipment {
+  id                     String         @id @default(cuid())
+  shipmentNo             String         @unique
+  purchaseOrderId        String
+  destinationWarehouseId String
+  carrier                String
+  mode                   ShipmentMode
+  origin                 String
+  status                 ShipmentStatus
+  plannedArrival         DateTime
+  revisedArrival         DateTime?
+  delayReason            String?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+  purchaseOrder          PurchaseOrder  @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  destinationWarehouse   Warehouse      @relation(fields: [destinationWarehouseId], references: [id])
+  disruptions            Disruption[]
+}
+
+model ProductionFacility {
+  id               String            @id @default(cuid())
+  code             String            @unique
+  name             String
+  city             String
+  lineCount        Int
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  warehouses       Warehouse[]
+  productionOrders ProductionOrder[]
+}
+
+model ProductionOrder {
+  id             String                          @id @default(cuid())
+  orderNo        String                          @unique
+  facilityId     String
+  productCode    String
+  productionLine String
+  qty            Int
+  startDate      DateTime
+  dueDate        DateTime
+  priority       Priority
+  createdAt      DateTime                        @default(now())
+  updatedAt      DateTime                        @updatedAt
+  facility       ProductionFacility              @relation(fields: [facilityId], references: [id])
+  requirements   ProductionMaterialRequirement[]
+  customerOrders CustomerOrder[]
+
+  @@index([facilityId])
+}
+
+model ProductionMaterialRequirement {
+  id                String          @id @default(cuid())
+  productionOrderId String
+  materialId        String
+  qtyPerUnit        Float
+  totalRequired     Int
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  productionOrder   ProductionOrder @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
+  material          Material        @relation(fields: [materialId], references: [id])
+
+  @@unique([productionOrderId, materialId])
+  @@index([materialId])
+}
+
+model CustomerOrder {
+  id                String          @id @default(cuid())
+  orderNo           String          @unique
+  productionOrderId String
+  customerName      String
+  commitmentDate    DateTime
+  priority          Priority
+  orderValue        Float
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  productionOrder   ProductionOrder @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
+
+  @@index([productionOrderId])
+}
+
+model Disruption {
+  id                     String                              @id @default(cuid())
+  reference              String                              @unique
+  type                   DisruptionType                      @default(SUPPLIER_DELAY)
+  supplierId             String?
+  materialId             String
+  shipmentId             String?
+  delayDays              Int
+  originalExpectedDate   DateTime?
+  newExpectedDate        DateTime
+  reason                 String
+  severity               Severity                            @default(MEDIUM)
+  status                 DisruptionStatus                    @default(OPEN)
+  investigationStatus    InvestigationStatus                 @default(NOT_STARTED)
+  finalOutcome           String?
+  actualCost             Float?
+  closedAt               DateTime?
+  createdById            String?
+  createdAt              DateTime                            @default(now())
+  updatedAt              DateTime                            @updatedAt
+  supplier               Supplier?                           @relation(fields: [supplierId], references: [id])
+  material               Material                            @relation(fields: [materialId], references: [id])
+  shipment               Shipment?                           @relation(fields: [shipmentId], references: [id])
+  events                 DisruptionEvent[]
+  affectedPurchaseOrders AffectedPurchaseOrder[]
+  executions             AgentExecution[]
+  findings               AgentFinding[]
+  riskAssessment         RiskAssessment?
+  recommendations        AlternativeSupplierRecommendation[]
+  recoveryPlan           RecoveryPlan?
+
+  @@index([status])
+  @@index([severity])
+  @@index([createdAt])
+}
+
+model DisruptionEvent {
+  id           String          @id @default(cuid())
+  disruptionId String
+  rawMessage   String
+  // Parsed event as logged by the parser (agent log, not business data).
+  parsed       Json
+  source       String
+  parserSource NarrativeSource
+  createdAt    DateTime        @default(now())
+  disruption   Disruption      @relation(fields: [disruptionId], references: [id], onDelete: Cascade)
+
+  @@index([disruptionId])
+}
+
+model AffectedPurchaseOrder {
+  id              String        @id @default(cuid())
+  disruptionId    String
+  purchaseOrderId String
+  remainingQty    Int
+  createdAt       DateTime      @default(now())
+  disruption      Disruption    @relation(fields: [disruptionId], references: [id], onDelete: Cascade)
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@unique([disruptionId, purchaseOrderId])
+}
+
+model AgentExecution {
+  id             String               @id @default(cuid())
+  disruptionId   String
+  agentName      String
+  agentVersion   String
+  status         AgentExecutionStatus
+  attempt        Int                  @default(1)
+  input          Json?
+  output         Json?
+  durationMs     Int?
+  error          String?
+  confidence     Float?
+  idempotencyKey String               @unique
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  disruption     Disruption           @relation(fields: [disruptionId], references: [id], onDelete: Cascade)
+  findings       AgentFinding[]
+
+  @@index([disruptionId])
+}
+
+model AgentFinding {
+  id           String         @id @default(cuid())
+  disruptionId String
+  executionId  String
+  message      String
+  severity     Severity
+  createdAt    DateTime       @default(now())
+  disruption   Disruption     @relation(fields: [disruptionId], references: [id], onDelete: Cascade)
+  execution    AgentExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@index([disruptionId])
+}
+
+model RiskAssessment {
+  id                                  String     @id @default(cuid())
+  disruptionId                        String     @unique
+  severity                            Severity
+  coverageGapDays                     Float
+  shortfallQty                        Int
+  additionalProcurementCost           Float
+  additionalProcurementCostIsEstimate Boolean
+  additionalProcurementCostFormula    String
+  expeditedShippingCost               Float
+  expeditedShippingCostIsEstimate     Boolean
+  expeditedShippingCostFormula        String
+  downtimeExposure                    Float
+  downtimeExposureIsEstimate          Boolean
+  downtimeExposureFormula             String
+  customerExposure                    Float
+  customerExposureIsEstimate          Boolean
+  customerExposureFormula             String
+  delayedOrderValue                   Float
+  delayedOrderValueIsEstimate         Boolean
+  delayedOrderValueFormula            String
+  createdAt                           DateTime   @default(now())
+  updatedAt                           DateTime   @updatedAt
+  disruption                          Disruption @relation(fields: [disruptionId], references: [id], onDelete: Cascade)
+}
+
+model AlternativeSupplierRecommendation {
+  id               String     @id @default(cuid())
+  disruptionId     String
+  supplierId       String
+  rank             Int?
+  eligible         Boolean
+  ineligibleReason String?
+  feasible         Boolean
+  unitPrice        Float
+  leadTimeDays     Int
+  availableQty     Int
+  totalCost        Float
+  recommended      Boolean
+  createdAt        DateTime   @default(now())
+  disruption       Disruption @relation(fields: [disruptionId], references: [id], onDelete: Cascade)
+  supplier         Supplier   @relation(fields: [supplierId], references: [id])
+
+  @@unique([disruptionId, supplierId])
+}
+
+model RecoveryPlan {
+  id                   String             @id @default(cuid())
+  disruptionId         String             @unique
+  status               RecoveryPlanStatus @default(PENDING_APPROVAL)
+  recommendedOptionKey String
+  approvedOptionKey    String?
+  summary              String
+  narrativeSource      NarrativeSource
+  isPartial            Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  disruption           Disruption         @relation(fields: [disruptionId], references: [id], onDelete: Cascade)
+  options              RecoveryOption[]
+  approvals            Approval[]
+  actions              RecoveryAction[]
+}
+
+model RecoveryOption {
+  id                    String           @id @default(cuid())
+  planId                String
+  key                   String
+  title                 String
+  description           String
+  estimatedCost         Float
+  costFormula           String
+  timeToRecoverDays     Float
+  coveredQty            Int
+  feasible              Boolean
+  recommended           Boolean
+  responsibleDepartment Department
+  // Newline-separated narrative bullet points.
+  advantages            String
+  limitations           String
+  rationale             String
+  createdAt             DateTime         @default(now())
+  plan                  RecoveryPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  proposedActions       ProposedAction[]
+
+  @@unique([planId, key])
+}
+
+// Actions that will become RecoveryActions if this option is approved.
+model ProposedAction {
+  id              String         @id @default(cuid())
+  optionId        String
+  sequence        Int
+  title           String
+  ownerDepartment Department
+  createdAt       DateTime       @default(now())
+  option          RecoveryOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([optionId, sequence])
+}
+
+model RecoveryAction {
+  id              String       @id @default(cuid())
+  planId          String
+  sequence        Int
+  title           String
+  ownerDepartment Department
+  status          ActionStatus @default(PENDING)
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  plan            RecoveryPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId])
+}
+
+model Approval {
+  id        String           @id @default(cuid())
+  planId    String
+  userId    String
+  decision  ApprovalDecision
+  optionKey String?
+  comment   String
+  createdAt DateTime         @default(now())
+  plan      RecoveryPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id])
+
+  @@index([planId])
+}
+
+model Notification {
+  id         String      @id @default(cuid())
+  userId     String
+  department Department?
+  title      String
+  message    String
+  link       String?
+  readAt     DateTime?
+  createdAt  DateTime    @default(now())
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([action])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}

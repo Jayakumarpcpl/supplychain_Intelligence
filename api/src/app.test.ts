@@ -11,9 +11,14 @@ describe('createApp', () => {
     expect(res.body).toEqual({ status: 'ok' });
   });
 
-  it('returns JSON 404 for unknown api routes', async () => {
+  it('requires authentication for other api routes', async () => {
     const res = await request(app).get('/api/does-not-exist');
-    expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: 'Not found' });
+    expect(res.status).toBe(401);
+  });
+
+  it('serves the OpenAPI document', async () => {
+    const res = await request(app).get('/api/openapi.json');
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body.paths)).toContain('/api/recovery-plans/{id}/decision');
   });
 });

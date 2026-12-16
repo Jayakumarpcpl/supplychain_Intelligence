@@ -10,6 +10,12 @@ export const envSchema = z.object({
   LLM_PROVIDER: z.enum(['openai', 'azure-openai', 'anthropic', 'none']).default('none'),
   LLM_API_KEY: z.string().default(''),
   LLM_MODEL: z.string().default(''),
+  // Azure OpenAI resource endpoint, e.g. https://my-resource.openai.azure.com (azure-openai only).
+  LLM_ENDPOINT: z.string().default(''),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
+  // Demo pacing so the live investigation timeline is visible; 0 in tests.
+  AGENT_STEP_DELAY_MS: z.coerce.number().int().min(0).default(0),
+  LOGIN_RATE_LIMIT: z.coerce.number().int().positive().default(20),
 });
 
 export type Env = z.infer<typeof envSchema>;
