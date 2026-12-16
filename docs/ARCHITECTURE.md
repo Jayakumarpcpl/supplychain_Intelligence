@@ -23,7 +23,7 @@ flowchart LR
     CONN["Simulated ERP/Email connector<br/>(logs only, sends nothing)"]
     AUDIT["Audit log writer"]
   end
-  DB[("Prisma<br/>SQLite (prototype)<br/>PostgreSQL-ready")]
+  DB[("Prisma<br/>SQLite (local dev)<br/>PostgreSQL 16 (Docker, CI)")]
   EXT["LLM provider (optional)"]
 
   WEB -- "JWT, JSON, SSE" --> MW --> ROUTES
@@ -49,6 +49,25 @@ Key rules enforced in code:
 | Agents never call each other; only the orchestrator chains them | `api/src/orchestrator/orchestrator.ts` |
 | No purchase order is ever created by agents or approvals | `api/src/services/recovery.ts`, asserted in `api/tests/scenario.e2e.test.ts` |
 | Every route: authenticate + permission + Zod; state changes are audited | `api/src/app.ts`, `routes/*.ts`, `services/audit.ts` |
+
+## Deployment (Docker Desktop)
+
+```mermaid
+flowchart LR
+  USER["Browser"] -- "http://localhost:8080" --> WEBC
+  subgraph Compose["docker compose (project supplychainiq)"]
+    WEBC["web<br/>nginx: React build + /api proxy<br/>(SSE unbuffered)"] -- "http://api:4000" --> APIC
+    APIC["api<br/>Node 22, NODE_ENV=production<br/>prisma db push + seed if empty"] -- "postgresql://db:5432" --> DBC
+    DBC[("db<br/>postgres:16<br/>volume pgdata")]
+  end
+  DEV["local tools"] -. "localhost:5433" .-> DBC
+```
+
+`docker-compose.yml` builds `api/Dockerfile` and `web/Dockerfile` from the repository root. The API container generates
+the PostgreSQL copy of the Prisma schema at build time, applies it on start (`npm run start:docker`) and seeds the
+simulated data only when the database is empty, so demo progress survives restarts. Only the web container is published
+(port 8080); nginx forwards client IPs (`TRUST_PROXY=uniquelocal`) so the login rate limit and audit log see real addresses.
+Secrets come from the root `.env` (`JWT_SECRET` is required; the API refuses to start in production without a strong one).
 
 ## Multi-agent flow
 

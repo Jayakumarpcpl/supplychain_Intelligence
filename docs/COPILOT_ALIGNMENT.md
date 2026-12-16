@@ -36,7 +36,7 @@ config, `npm audit` (0 high findings; transitive Prisma CLI advisories fixed wit
 
 ## Engineering productivity
 
-A typed monorepo with one `npm run dev`, reproducible seed data, a one-command scenario runner (`npm run scenario`),
+A typed monorepo with one `npm run dev` (or `docker compose up -d --build` for PostgreSQL + API + web), reproducible seed data, a one-command scenario runner (`npm run scenario`),
 generated API docs (`npm run docs:api -w api`, Swagger at `/api/docs`) and a single CI workflow.
 
 ## Partner business innovation

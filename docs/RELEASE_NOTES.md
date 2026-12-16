@@ -1,5 +1,13 @@
 # Release notes
 
+## Unreleased
+
+- **Docker Desktop stack**: `docker compose up -d --build` runs PostgreSQL 16, the API (production mode, schema applied and
+  simulated data seeded on first start) and the web app behind nginx on http://localhost:8080. PostgreSQL is published on
+  host port 5433 by default. New settings: `TRUST_PROXY` (API) and the root `.env` (`JWT_SECRET`, ports, LLM).
+- `npm run db:seed -w api -- --if-empty` seeds only an empty database.
+- CI builds both Docker images.
+
 ## v1.0.0 (2026-12-16) — hackathon release
 
 First complete release of SupplyChainIQ, the supply chain risk & response layer on top of ERP.

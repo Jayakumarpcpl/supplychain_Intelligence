@@ -46,4 +46,4 @@ Stored in `OrganisationSetting` rows with `isSampleAssumption = true` and shown 
 | ERP / email outbound | **Simulated ERP/Email connector**: approvals log what *would* be sent (`SIMULATED_CONNECTOR_MESSAGE` audit entry). Nothing is sent, and no purchase order is created anywhere |
 | LLM | Real provider calls (OpenAI, Azure OpenAI, Anthropic) when configured; with `LLM_PROVIDER=none` or on any failure the deterministic regex parser and template narrative are used and labelled "Fallback" |
 | Calculations, agents, orchestrator, RBAC, audit log, approvals, notifications | Real, implemented and tested |
-| Database | Real (SQLite for the prototype; schema tested on PostgreSQL 16 in CI) |
+| Database | Real: SQLite for local development; PostgreSQL 16 in the Docker Desktop stack (`docker compose up`) and in CI |

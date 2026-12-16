@@ -1,6 +1,7 @@
 # Demo guide (5 minutes)
 
-All data is **Simulated demo data** (fictional "Meridian Motors"). Start with `npm run dev` and open http://localhost:5173.
+All data is **Simulated demo data** (fictional "Meridian Motors"). Run it with Docker Desktop (`docker compose up -d --build`, then open http://localhost:8080) or locally with
+`npm run dev` (http://localhost:5173). See the README for both setups.
 Every demo account uses the password `Demo@1234`; the login page has one-click buttons for each role.
 
 ## Before you present
@@ -45,4 +46,5 @@ recommendation is identical with or without it."*
 | "Too many login attempts" | Wait 15 minutes or raise `LOGIN_RATE_LIMIT` in `api/.env` |
 | Timeline finishes instantly | `AGENT_STEP_DELAY_MS` in `api/.env` controls the demo pacing (700 ms in `.env.example`, 0 if unset) |
 | Simulation rejected (422) | The message must name a known supplier and material (or a known shipment) and a delay |
+| Docker: page does not load | `docker compose ps` (all services running, api healthy); `docker compose logs api`. JWT_SECRET must be set in the root `.env` |
 | Reset button missing | Only ADMIN can reset; in production it also needs `DEMO_MODE=true` |

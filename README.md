@@ -21,9 +21,33 @@ free-text messages and to explain the recommendation.
 React + TypeScript + Vite + Tailwind + Recharts (`web/`) · Node + Express + TypeScript (`api/`) · Prisma (SQLite for the
 prototype, PostgreSQL-ready schema tested in CI) · Zod · Vitest · JWT.
 
-## Setup (5 commands)
+## Run with Docker Desktop (PostgreSQL + API + web)
 
-Requires Node.js 22+ and npm 10+.
+The quickest way to run the full stack. Requires Docker Desktop (Linux containers; x64 and ARM64 both work).
+
+```bash
+git clone <your-fork-url> supplychainiq && cd supplychainiq
+cp .env.example .env            # PowerShell: Copy-Item .env.example .env
+# set JWT_SECRET in .env (>= 32 random chars):  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+docker compose up -d --build
+```
+
+Open **http://localhost:8080** (Swagger: http://localhost:8080/api/docs).
+
+| Container | Image | What it does | Host port |
+|---|---|---|---|
+| `db` | `postgres:16` | PostgreSQL database (volume `pgdata`, survives restarts) | `5433` (`POSTGRES_PORT`) |
+| `api` | `api/Dockerfile` (Node 22) | Applies the schema to PostgreSQL (`prisma db push`), seeds the simulated data **only if the database is empty**, starts the API with `NODE_ENV=production` and `DEMO_MODE=true` | internal only |
+| `web` | `web/Dockerfile` (nginx) | Serves the built React app and proxies `/api` (incl. the live SSE stream) to the API | `8080` (`WEB_PORT`) |
+
+Useful commands: `docker compose ps`, `docker compose logs -f api`, `docker compose down` (keeps data),
+`docker compose down -v` (also deletes the database volume). Reset the demo data from the UI as ADMIN (**Reset demo**).
+Database only, for local development against PostgreSQL: `docker compose up -d db` (then use
+`postgresql://supplychainiq:supplychainiq@localhost:5433/supplychainiq`).
+
+## Local development setup (5 commands)
+
+Requires Node.js 22+ and npm 10+. Uses SQLite (`api/prisma/dev.db`), no Docker needed.
 
 ```bash
 git clone <your-fork-url> supplychainiq && cd supplychainiq
@@ -33,14 +57,15 @@ npm run db:migrate && npm run db:seed                             # creates api/
 npm run dev                                                       # API on http://localhost:4000, web on http://localhost:5173
 ```
 
-Optional PostgreSQL: `docker compose up -d`, change `provider` in `api/prisma/schema.prisma` to `postgresql` (or use
-`npm run db:postgres-schema -w api`) and set `DATABASE_URL` as shown in `api/.env.example`.
+The schema is PostgreSQL-ready: `npm run db:postgres-schema -w api` writes a PostgreSQL copy of the schema (used by the
+Docker image and CI).
 
 LLM (optional): set `LLM_PROVIDER` (`openai` | `azure-openai` | `anthropic`), `LLM_API_KEY`, `LLM_MODEL` (and
-`LLM_ENDPOINT` for Azure) in `api/.env`. With `LLM_PROVIDER=none` (default) everything works with deterministic fallbacks
-and the UI shows "Generated without AI (fallback)".
+`LLM_ENDPOINT` for Azure) in `api/.env` (local) or in the root `.env` (Docker). With `LLM_PROVIDER=none` (default)
+everything works with deterministic fallbacks and the UI shows "Generated without AI (fallback)".
 
-> Windows on ARM64: Prisma ships x64 engines only, so the schema uses `engineType = "binary"` (runs under x64 emulation).
+> Windows on ARM64: Prisma ships x64 Windows engines only, so the schema uses `engineType = "binary"` (runs under x64
+> emulation locally; the Docker image uses native Linux ARM64/x64 engines).
 
 ## Demo logins
 

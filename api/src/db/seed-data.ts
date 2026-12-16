@@ -418,3 +418,9 @@ export async function seedDatabase(prisma: PrismaClient, options: { preserveAudi
     { timeout: 60000 },
   );
 }
+
+/** Seeds only when the database has no organisation yet (container start), so restarts keep demo progress. */
+export async function seedIfEmpty(prisma: PrismaClient): Promise<SeedSummary | null> {
+  if ((await prisma.organisation.count()) > 0) return null;
+  return seedDatabase(prisma);
+}

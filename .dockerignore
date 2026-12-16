@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/coverage
+**/*.db
+**/*.db-journal
+**/.env
+**/.env.*
+!**/.env.example
+api/prisma/postgres
+.git
+.github
+.vscode
+docs
+*.log

@@ -23,6 +23,8 @@ export const envSchema = z
     // Demo pacing so the live investigation timeline is visible; 0 in tests.
     AGENT_STEP_DELAY_MS: z.coerce.number().int().min(0).default(0),
     LOGIN_RATE_LIMIT: z.coerce.number().int().positive().default(20),
+    // Express "trust proxy" setting: "loopback" locally; "uniquelocal" behind the nginx container (Docker network).
+    TRUST_PROXY: z.string().min(1).default('loopback'),
     // Enables POST /api/simulate/reset. Always on outside production; must be opted in for production.
     DEMO_MODE: booleanFlag.optional(),
   })

@@ -70,6 +70,16 @@ jobs:
       - name: API tests on PostgreSQL
         run: npm run test -w api
 
+  docker-build:
+    name: Docker images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build api and web images
+        env:
+          JWT_SECRET: ci-only-build-secret-not-used-at-runtime-000000
+        run: docker compose build
+
   dependency-review:
     name: Dependency review
     if: github.event_name == 'pull_request'
