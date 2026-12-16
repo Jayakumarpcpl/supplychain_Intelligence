@@ -1,5 +1,7 @@
 # SupplyChainIQ
 
+[![CI](https://github.com/Jayakumarpcpl/supplychain_Intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/Jayakumarpcpl/supplychain_Intelligence/actions/workflows/ci.yml)
+
 **Enterprise supply chain risk & response platform** (hackathon prototype). SupplyChainIQ is an intelligence layer on top
 of ERP, not an ERP replacement: when a supplier or carrier reports a delay, a chain of seven specialised agents investigates
 the impact on purchase orders, inventory, production and customers, quantifies the cost, compares recovery options and
@@ -26,7 +28,7 @@ prototype, PostgreSQL-ready schema tested in CI) · Zod · Vitest · JWT.
 The quickest way to run the full stack. Requires Docker Desktop (Linux containers; x64 and ARM64 both work).
 
 ```bash
-git clone <your-fork-url> supplychainiq && cd supplychainiq
+git clone https://github.com/Jayakumarpcpl/supplychain_Intelligence.git && cd supplychain_Intelligence
 cp .env.example .env            # PowerShell: Copy-Item .env.example .env
 # set JWT_SECRET in .env (>= 32 random chars):  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 docker compose up -d --build
@@ -50,7 +52,7 @@ Database only, for local development against PostgreSQL: `docker compose up -d d
 Requires Node.js 22+ and npm 10+. Uses SQLite (`api/prisma/dev.db`), no Docker needed.
 
 ```bash
-git clone <your-fork-url> supplychainiq && cd supplychainiq
+git clone https://github.com/Jayakumarpcpl/supplychain_Intelligence.git && cd supplychain_Intelligence
 npm install
 cp api/.env.example api/.env && cp web/.env.example web/.env     # PowerShell: Copy-Item api/.env.example api/.env; Copy-Item web/.env.example web/.env
 npm run db:migrate && npm run db:seed                             # creates api/prisma/dev.db with the simulated dataset

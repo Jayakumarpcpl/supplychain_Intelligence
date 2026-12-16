@@ -34,11 +34,13 @@ stack** (`docker compose up -d --build`, PostgreSQL 16 + API + nginx web on http
 | Calculator coverage | 100% statements / branches / functions / lines |
 | `npm audit --audit-level=high` | 0 vulnerabilities |
 | Docker stack end-to-end through nginx (login → simulate → SSE → approve) | Investigation completed in ~4 s; 20 purchase orders before and after (none created) |
-| GitHub Actions CI | See [CI run](#github-actions-ci) |
+| GitHub Actions CI | Green: all jobs passed ([run #1](https://github.com/Jayakumarpcpl/supplychain_Intelligence/actions/runs/49857868558)) |
 
 ## GitHub Actions CI
 
-CI_RUN_PLACEHOLDER
+First run on push of `main` ([run #1](https://github.com/Jayakumarpcpl/supplychain_Intelligence/actions/runs/49857868558)): **Success** in 1m 19s. Lint/typecheck/tests/build/audit, API tests on PostgreSQL 16, Docker image build and CodeQL all passed; dependency review runs on pull requests only.
+
+![GitHub Actions CI](evidence/16-github-actions-ci.png)
 
 ## Copilot sessions (add from VS Code)
 
